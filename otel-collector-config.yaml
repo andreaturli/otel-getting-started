@@ -1,0 +1,115 @@
+# /tmp/otel-collector-config.yaml
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+  # Receiver for CPU, Disk, Memory, and Filesystem metrics
+  hostmetrics/system:
+    collection_interval: 30s
+    scrapers:
+      disk:
+      filesystem:
+      cpu:
+        metrics:
+          system.cpu.utilization:
+            enabled: true
+          system.cpu.logical.count:
+            enabled: true
+      memory:
+        metrics:
+          system.memory.utilization:
+            enabled: true
+
+      # process scraper is disabled for now: https://github.com/open-telemetry/opentelemetry-collector-contrib/issues/39423
+      #process:
+      #  mute_process_exe_error: true
+      #  mute_process_io_error: true
+      #  mute_process_user_error: true
+      #  metrics:
+      #    process.threads:
+      #      enabled: true
+      #    process.open_file_descriptors:
+      #      enabled: true
+      #    process.memory.utilization:
+      #      enabled: true
+      #    process.disk.operations:
+      #      enabled: true
+      network:
+      processes:
+      load:
+exporters:
+  # NOTE: Prior to v0.86.0 use `logging` instead of `debug`.
+  debug:
+    verbosity: detailed
+  otlp/ingest:
+    endpoint: "https://otel-d66c7e.ingest.us-central1.gcp.qa.elastic.cloud:443"
+    headers:
+      Authorization: "ApiKey SWJoejZaWUJsajJRX0FYYUxiOE46S1hsU1BrVmpZeFhZRVJEQTl0eG4xUQ=="
+#    my otel cluster
+#    endpoint: "https://otel-c88ed5.ingest.us-central1.gcp.qa.elastic.cloud:443"
+#    headers:
+#      Authorization: "ApiKey LUtJRG9KWUJucnhKLWZiWUN5Z1k6RzZWc0xGQU1oY1ZDZ2tLN0dHQWNSQQ=="
+
+processors:
+  batch:
+  resourcedetection:
+    detectors: ["system"]
+    system:
+      hostname_sources: ["os"]
+      resource_attributes:
+        host.name:
+          enabled: true
+        host.id:
+          enabled: false
+        host.arch:
+          enabled: true
+        host.ip:
+          enabled: true
+        host.mac:
+          enabled: true
+        host.cpu.vendor.id:
+          enabled: true
+        host.cpu.family:
+          enabled: true
+        host.cpu.model.id:
+          enabled: true
+        host.cpu.model.name:
+          enabled: true
+        host.cpu.stepping:
+          enabled: true
+        host.cpu.cache.l2.size:
+          enabled: true
+        os.description:
+          enabled: true
+        os.type:
+          enabled: true
+
+service:
+#  # OTTL or OTTL Playground as a debugger tool: you don't need to set the collector even https://ottl.run/
+#  telemetry:
+#    logs:
+#      level: debug
+#    metrics:
+#      level: detailed
+#    traces:
+#      level: detailed
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [ debug, otlp/ingest ]
+      processors: [ batch ]
+#    metrics:
+#      receivers: [ otlp ]
+#      exporters: [ debug, otlp/elastic ]
+#      processors: [ batch ]
+    metrics/hostmetrics:
+      receivers: [hostmetrics/system]
+      processors: [resourcedetection]
+      exporters: [otlp/ingest]
+    logs:
+      receivers: [ otlp ]
+      exporters: [ debug, otlp/ingest ]
+      processors: [batch]
